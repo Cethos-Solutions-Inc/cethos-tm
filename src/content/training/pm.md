@@ -311,8 +311,8 @@ structure so you can ship the finished translation back in the
 | JSON i18n      | `.json`       | **Download JSON** — paths + types preserved |
 | XLIFF          | `.xliff/.xlf` | **Download XLIFF** — bilingual round-trip |
 | GlobalLink TXLF | `.txlf`      | **Download TXLF (GlobalLink)** — the original file with translations written in, same filename, ready to upload back to GlobalLink. Locked units are left out of the job. Confirmed segments go back as `translated`. |
-| SDLXLIFF       | `.sdlxliff`   | SDL Trados bilingual — ingests sub-segments, exports as XLIFF |
-| SDL Package    | `.sdlppx/.sdlrpx` | SDL project/return package — all files merged into one job |
+| SDLXLIFF       | `.sdlxliff`   | **Download SDLXLIFF** — one row per Trados segment. The original file comes back with translations and statuses written in. |
+| SDL Package    | `.sdlppx/.sdlrpx` | **Download SDL Return Package** — all bilingual files in one job. The original package comes back with the same name; the source language's own file is left as it was. |
 | Plain          | `.txt/.md`    | **Download TXT** — target only |
 | HTML           | `.html`       | One-way (no round-trip yet) |
 

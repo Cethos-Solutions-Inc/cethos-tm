@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { parseSdlXliff } from "./sdlxliff";
+import { bilingualFiles, spliceSdlXliff, type SdlRow } from "./sdl-segments";
 import type { XliffUnit, XliffParseResult } from "./parse";
 
 export interface SdlPackageFile {
@@ -69,13 +70,14 @@ export async function parseSdlPackage(input: Buffer): Promise<SdlPackageParseRes
   }
 
   // Find all .sdlxliff files
-  const sdlxliffEntries: Array<{ path: string; entry: JSZip.JSZipObject }> = [];
+  const all: Array<{ path: string; xml: string }> = [];
   for (const [path, entry] of Object.entries(zip.files)) {
     if (entry.dir) continue;
     if (path.toLowerCase().endsWith(".sdlxliff")) {
-      sdlxliffEntries.push({ path, entry });
+      all.push({ path, xml: await entry.async("string") });
     }
   }
+  const sdlxliffEntries = bilingualFiles(all);
 
   if (sdlxliffEntries.length === 0) {
     throw new Error("SDL package contains no .sdlxliff files.");
@@ -85,11 +87,10 @@ export async function parseSdlPackage(input: Buffer): Promise<SdlPackageParseRes
   let source_lang = projSourceLang ?? "";
   let target_lang = projTargetLang ?? "";
 
-  for (const { path, entry } of sdlxliffEntries) {
-    const buf = Buffer.from(await entry.async("arraybuffer"));
+  for (const { path, xml } of sdlxliffEntries) {
     let parsed: XliffParseResult;
     try {
-      parsed = parseSdlXliff(buf);
+      parsed = parseSdlXliff(xml);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`[parseSdlPackage] Skipping ${path}: ${msg}`);
@@ -123,4 +124,24 @@ export async function parseSdlPackage(input: Buffer): Promise<SdlPackageParseRes
     all_units,
     project_name: projectName,
   };
+}
+
+/** The original package with the rows written into its bilingual files. Every other file stays as it was. */
+export async function rebuildSdlPackage(originalBuf: Buffer, segments: Array<{ seq: number } & SdlRow>): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(originalBuf);
+  const all: Array<{ path: string; xml: string }> = [];
+  for (const [path, entry] of Object.entries(zip.files)) {
+    if (!entry.dir && path.toLowerCase().endsWith(".sdlxliff")) all.push({ path, xml: await entry.async("string") });
+  }
+
+  // Rows run on from one file to the next, in the order parseSdlPackage reads them.
+  const bySeq = new Map(segments.map((r) => [r.seq, r]));
+  let before = 0;
+  for (const { path, xml } of bilingualFiles(all)) {
+    const done = spliceSdlXliff(xml, (n) => bySeq.get(before + n));
+    before += done.count;
+    if (done.xml !== xml) zip.file(path, done.xml);
+  }
+
+  return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
 }
