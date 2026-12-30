@@ -35,7 +35,7 @@ function tagKind(match: string): InlineTag["kind"] {
   return match.endsWith("/>") ? "empty" : match.startsWith("</") ? "close" : "open";
 }
 
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   return s
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")

@@ -37,7 +37,8 @@ async function main() {
   rows[5] = { seq: 6, target_text: "Kein Ziel.", status: "translated" };
 
   const src = new JSZip();
-  src.file("p.sdlproj", "<PackageProject PackageType=\"ReturnPackage\"/>");
+  const version = (lang: string, xml: string) => `<FileVersion Size="${Buffer.byteLength(xml)}" PhysicalPath="${lang}\\a.docx.sdlxliff" />`;
+  src.file("p.sdlproj", `\uFEFF<PackageProject PackageType="ReturnPackage">${version("en-CA", EN)}${version("de-DE", DE)}</PackageProject>`);
   src.file("en-CA/a.docx.sdlxliff", EN);
   src.file("de-DE/a.docx.sdlxliff", DE);
   src.file("en-CA/a.docx", "binary");
@@ -50,6 +51,11 @@ async function main() {
   assert.deepEqual(Object.keys(out.files).sort(), Object.keys(src.files).sort());
   assert.equal(await out.file("en-CA/a.docx.sdlxliff")!.async("string"), EN);
   const xml = await out.file("de-DE/a.docx.sdlxliff")!.async("string");
+  assert.equal(
+    await out.file("p.sdlproj")!.async("string"),
+    `\uFEFF<PackageProject PackageType="ReturnPackage">${version("en-CA", EN)}${version("de-DE", xml)}</PackageProject>`,
+    "the project file records the new size, nothing else changes",
+  );
   assert.equal(XMLValidator.validate(xml.replace(/^\uFEFF/, "")), true, "still valid XML");
   const inner = (mid: number) => [...xml.matchAll(/<target>[\s\S]*?<\/target>/g)].join("").match(new RegExp(`mid="${mid}">([\\s\\S]*?)</mrk>`))![1];
   assert.equal(inner(1), `<g id="1">Sehr geehrte Ann,</g>`);

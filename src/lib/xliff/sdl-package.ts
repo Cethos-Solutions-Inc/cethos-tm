@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { parseSdlXliff } from "./sdlxliff";
-import { bilingualFiles, spliceSdlXliff, type SdlRow } from "./sdl-segments";
+import { attr, bilingualFiles, spliceSdlXliff, type SdlRow } from "./sdl-segments";
+import { decodeEntities } from "./tags";
 import type { XliffUnit, XliffParseResult } from "./parse";
 
 export interface SdlPackageFile {
@@ -136,11 +137,25 @@ export async function rebuildSdlPackage(originalBuf: Buffer, segments: Array<{ s
 
   // Rows run on from one file to the next, in the order parseSdlPackage reads them.
   const bySeq = new Map(segments.map((r) => [r.seq, r]));
+  const sizes = new Map<string, { old: number; now: number }>();
   let before = 0;
   for (const { path, xml } of bilingualFiles(all)) {
     const done = spliceSdlXliff(xml, (n) => bySeq.get(before + n));
     before += done.count;
-    if (done.xml !== xml) zip.file(path, done.xml);
+    if (done.xml === xml) continue;
+    zip.file(path, done.xml);
+    sizes.set(path.replace(/\\/g, "/").toLowerCase(), { old: Buffer.byteLength(xml), now: Buffer.byteLength(done.xml) });
+  }
+
+  // The project file records each file's size in bytes. Keep it true for the changed ones.
+  for (const [path, entry] of Object.entries(zip.files)) {
+    if (entry.dir || !path.toLowerCase().endsWith(".sdlproj")) continue;
+    const proj = await entry.async("string");
+    const next = proj.replace(/<FileVersion\b[^>]*>/gi, (tag) => {
+      const size = sizes.get(decodeEntities(attr(tag, "PhysicalPath") ?? "").replace(/\\/g, "/").toLowerCase());
+      return size && attr(tag, "Size") === String(size.old) ? tag.replace(/(\sSize\s*=\s*["'])\d+/i, (_m, head: string) => head + size.now) : tag;
+    });
+    if (next !== proj) zip.file(path, next);
   }
 
   return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
