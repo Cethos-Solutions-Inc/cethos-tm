@@ -129,7 +129,8 @@ export function spliceSdlXliff(xml: string, rowAt: (n: number) => SdlRow | undef
       if (s.locked) continue;
       n += 1;
       const row = rowAt(n);
-      const text = row?.target_text?.trim();
+      // Browser forms send line breaks as \r\n; the source in these files uses \n.
+      const text = row?.target_text?.replace(/\r\n?/g, "\n").trim();
       if (!row || !text) continue;
 
       const t = sdlSegmentText(s);

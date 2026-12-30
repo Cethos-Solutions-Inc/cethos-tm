@@ -143,7 +143,8 @@ export async function rebuildSdlPackage(originalBuf: Buffer, segments: Array<{ s
     const done = spliceSdlXliff(xml, (n) => bySeq.get(before + n));
     before += done.count;
     if (done.xml === xml) continue;
-    zip.file(path, done.xml);
+    // No extra folder entries: the package keeps exactly the entries it came with.
+    zip.file(path, done.xml, { createFolders: false });
     sizes.set(path.replace(/\\/g, "/").toLowerCase(), { old: Buffer.byteLength(xml), now: Buffer.byteLength(done.xml) });
   }
 
@@ -155,7 +156,7 @@ export async function rebuildSdlPackage(originalBuf: Buffer, segments: Array<{ s
       const size = sizes.get(decodeEntities(attr(tag, "PhysicalPath") ?? "").replace(/\\/g, "/").toLowerCase());
       return size && attr(tag, "Size") === String(size.old) ? tag.replace(/(\sSize\s*=\s*["'])\d+/i, (_m, head: string) => head + size.now) : tag;
     });
-    if (next !== proj) zip.file(path, next);
+    if (next !== proj) zip.file(path, next, { createFolders: false });
   }
 
   return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
