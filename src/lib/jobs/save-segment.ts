@@ -73,7 +73,7 @@ export async function saveSegmentText(input: {
     return { ok: false, error: "This row was changed by someone else in the meantime" };
   }
 
-  let trimmed = input.target.trim();
+  let trimmed = input.target.replace(/\r\n?/g, "\n").trim();
   const wantConfirm = input.confirm && trimmed.length > 0;
   // A confirmed translation carries the source's tags. Where their place is
   // certain they are put in here; otherwise the editor and QA keep asking.
