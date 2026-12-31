@@ -49,7 +49,7 @@ export async function searchTmAction(input: {
   // Authorization + job lookup (need source/target lang for filtering).
   const { data: job } = await supabase
     .from("jobs")
-    .select("id, assigned_to, reviewer_id, source_lang, target_lang")
+    .select("id, assigned_to, reviewer_id, source_lang, target_lang, job_class")
     .eq("id", job_id)
     .maybeSingle();
   if (!job) return { ok: false, error: "Job not found" };
@@ -66,6 +66,9 @@ export async function searchTmAction(input: {
     me.role === "admin" ||
     me.role === "pm";
   if (!ok) return { ok: false, error: "Forbidden" };
+
+  // Applicant tests never see a memory (see lib/tm/test-jobs).
+  if (job.job_class === "test") return { ok: true, results: [] };
 
   // 1. Resolve TM ids attached to this job that match the language pair.
   //    (Default TMs are pair-specific; staff-attached TMs might be too.)
@@ -117,6 +120,7 @@ export async function searchTmAction(input: {
     .from("tm_units")
     .select("id, tm_id, source_text, target_text, created_at")
     .in("tm_id", tmIds)
+    .eq("forbidden", false)
     .or(`source_text.ilike.%${escaped}%,target_text.ilike.%${escaped}%`)
     .order("created_at", { ascending: false })
     .limit(limit);

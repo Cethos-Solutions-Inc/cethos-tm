@@ -55,6 +55,8 @@ export interface CreateJobInput {
    * packages set this: their own comparison repairs the tags and says so.
    */
   keep_file_targets?: boolean;
+  /** "test" for applicant tests: no translation memory is attached (see lib/tm/test-jobs). */
+  job_class?: "production" | "test";
   /** Extra job details kept on jobs.meta (document_type, order_number). */
   meta?: Record<string, unknown>;
 }
@@ -286,6 +288,7 @@ export async function createJobFromBuffer(input: CreateJobInput): Promise<Create
       qa_profile_id: input.qa_profile_id ?? null,
       deadline: input.deadline ?? null,
       project_id: input.project_id ?? null,
+      ...(input.job_class ? { job_class: input.job_class } : {}),
       ...(input.qa_enabled === undefined ? {} : { qa_enabled: input.qa_enabled }),
     })
     .select("id, reference")
@@ -362,11 +365,13 @@ export async function createJobFromBuffer(input: CreateJobInput): Promise<Create
 
   let defaultTmId: string | null = null;
   try {
-    defaultTmId = await getOrCreateDefaultTm({
-      source_lang: actualSource,
-      target_lang: actualTarget,
-      created_by: input.created_by,
-    });
+    if (input.job_class !== "test") {
+      defaultTmId = await getOrCreateDefaultTm({
+        source_lang: actualSource,
+        target_lang: actualTarget,
+        created_by: input.created_by,
+      });
+    }
   } catch (e) {
     // Non-fatal: log + continue without a default TM. Job still works, just
     // without auto-leverage. Caller can attach a TM manually later.
@@ -378,7 +383,7 @@ export async function createJobFromBuffer(input: CreateJobInput): Promise<Create
   if (defaultTmId) {
     resourceRows.push({ job_id: jobId, resource_type: "tm", resource_id: defaultTmId, priority: 1000 });
   }
-  for (const tm_id of input.tm_ids ?? []) {
+  for (const tm_id of input.job_class === "test" ? [] : input.tm_ids ?? []) {
     if (tm_id === defaultTmId) continue; // don't double-attach
     resourceRows.push({ job_id: jobId, resource_type: "tm", resource_id: tm_id, priority: 100 });
   }

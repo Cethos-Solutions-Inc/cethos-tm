@@ -1,4 +1,5 @@
 import { getServiceClient } from "@/lib/supabase/server";
+import { isTestJob } from "@/lib/tm/test-jobs";
 
 export interface TmMatch {
   unit_id: string;
@@ -20,6 +21,7 @@ export interface TmMatch {
  * canonical normalization, so an exact match means the normalized texts agree.
  */
 export async function getExactMatchesForJob(jobId: string): Promise<Map<string, TmMatch>> {
+  if (await isTestJob(jobId)) return new Map();
   const supabase = await getServiceClient();
 
   // Single-query: join segments → tm_units by source_hash, restricted to the
@@ -60,6 +62,7 @@ export async function getExactMatchesForJob(jobId: string): Promise<Map<string, 
  * Fuzzy + exact match search for a single segment (called on demand from the editor).
  */
 export async function findMatchesForSegment(jobId: string, sourceText: string, limit = 5): Promise<TmMatch[]> {
+  if (await isTestJob(jobId)) return [];
   const supabase = await getServiceClient();
   const { data, error } = await supabase.rpc("find_tm_matches", {
     p_job_id: jobId,

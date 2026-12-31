@@ -191,6 +191,8 @@ export async function POST(req: NextRequest) {
         client_id: record.client_id ?? null,
         external_ref: externalRef,
         source: "tms_push",
+        // Skips Opus QA on delivery and keeps the job away from the TMs.
+        job_class: "test",
         reference: `TEST-${p.test_submission_id.slice(0, 8).toUpperCase()}`,
       });
     } catch (e) {
@@ -218,9 +220,6 @@ export async function POST(req: NextRequest) {
       segments: jobResult.segments,
       words: jobResult.words,
     };
-
-    // Mark this job as a test so the Deliver pipeline skips Opus QA.
-    await supabase.from("jobs").update({ job_class: "test" }).eq("id", jobResult.job_id);
   }
 
   // ---- Mint a fresh single-use signin token for this test ----
