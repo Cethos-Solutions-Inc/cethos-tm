@@ -378,6 +378,9 @@ job's language pair. You don't need to ask your PM to attach one. As you
 confirm segments they accumulate in the default TM and become available
 for leverage on the next job.
 
+Tests are the exception: translation memory is off in a test, so there are
+no matches and no search results.
+
 ---
 
 ## Term highlights

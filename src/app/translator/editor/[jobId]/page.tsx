@@ -249,11 +249,13 @@ export default async function EditorPage({
     return { ...rest, tag_kinds: tagKinds((meta as { tags?: unknown } | null)?.tags) };
   });
 
-  const { data: attachedTms } = await supabase
+  const { data: tmLinks } = await supabase
     .from("job_resources")
     .select("resource_id")
     .eq("job_id", jobId)
     .eq("resource_type", "tm");
+  // Applicant tests never use a memory (see lib/tm/test-jobs).
+  const attachedTms = jobClass === "test" ? [] : tmLinks;
 
   // QA review-pane data: when job is in qa_review, load all unresolved
   // findings linked to a run (or deterministic ones).
@@ -421,7 +423,7 @@ export default async function EditorPage({
         <span className="ml-auto text-[color:var(--color-slate-500)]">
           {attachedTms && attachedTms.length > 0
             ? `${attachedTms.length} TM${attachedTms.length === 1 ? "" : "s"} attached · ${exactMatches.size} exact match${exactMatches.size === 1 ? "" : "es"}`
-            : "No TMs attached — leverage panel disabled"}
+            : jobClass === "test" ? "Translation memory is off for tests" : "No TMs attached — leverage panel disabled"}
         </span>
       </div>
 

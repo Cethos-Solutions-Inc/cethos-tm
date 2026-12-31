@@ -5,6 +5,7 @@
  */
 import { getServiceClient } from "@/lib/supabase/server";
 import { upsertTmUnit } from "@/lib/tm/default-tm";
+import { isTestJob } from "@/lib/tm/test-jobs";
 import { checkTags, hasTags, placeTags, tagKinds } from "@/lib/jobs/tags";
 import { jobEditAccess, recordSegmentEdit, type EditActor } from "@/lib/jobs/edit-access";
 
@@ -16,11 +17,13 @@ export type SaveSegmentResult = { ok: true; jobId: string; status: string; targe
 /**
  * Confirmed pairs go into every TM attached to the job. Each TM row carries
  * where it came from, so confirming the same segment again with a new
- * translation replaces its earlier row instead of adding another.
+ * translation replaces its earlier row instead of adding another. Test jobs
+ * write nothing (see lib/tm/test-jobs).
  */
 export async function writeToTms(a: {
   jobId: string; segmentId: string; source: string; target: string; sourceLang: string; targetLang: string; userId: string;
 }): Promise<void> {
+  if (await isTestJob(a.jobId)) return;
   const supabase = await getServiceClient();
   const { data: tms } = await supabase.from("job_resources").select("resource_id").eq("job_id", a.jobId).eq("resource_type", "tm");
   await Promise.all((tms ?? []).map((r) => upsertTmUnit({

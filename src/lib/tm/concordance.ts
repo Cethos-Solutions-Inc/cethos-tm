@@ -3,7 +3,7 @@
  * caller has access to:
  *   - admin / pm: search across every translation_memory
  *   - translator / reviewer: search across TMs attached to any job the
- *     user is assigned to or reviewing
+ *     user is assigned to or reviewing, applicant tests excepted
  *
  * Returns up to `limit` results with TM name + created_at so translators
  * can prefer fresher entries. Results are sorted by recency.
@@ -43,6 +43,8 @@ export async function searchConcordance(args: {
     const { data: jobs } = await supabase
       .from("jobs")
       .select("id")
+      // A test gives no access to a memory (see lib/tm/test-jobs).
+      .neq("job_class", "test")
       .or(`assigned_to.eq.${args.user_id},reviewer_id.eq.${args.user_id}`);
     const jobIds = (jobs ?? []).map((r) => (r as { id: string }).id);
     if (jobIds.length === 0) return [];
@@ -64,6 +66,7 @@ export async function searchConcordance(args: {
       "id, source_text, target_text, created_at, translation_memories!inner(id, name, source_lang, target_lang)",
     )
     .in("tm_id", tmIds)
+    .eq("forbidden", false)
     .or(`source_text.ilike.${pattern},target_text.ilike.${pattern}`)
     .order("created_at", { ascending: false })
     .limit(limit);
