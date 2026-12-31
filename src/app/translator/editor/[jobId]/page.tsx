@@ -320,7 +320,9 @@ export default async function EditorPage({
 
   return (
     <div className="h-full flex flex-col min-h-0">
-      <header className="h-14 bg-white border-b border-[color:var(--color-border)] px-4 flex items-center gap-4 shrink-0">
+      {/* Below lg the header wraps onto a second line: on one line, "Submit
+          test" sat past the right edge of a phone, out of reach. */}
+      <header className="min-h-14 lg:h-14 py-2 lg:py-0 bg-white border-b border-[color:var(--color-border)] px-4 flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2 shrink-0">
         <Link href={isStaff ? `/pm/jobs/${job.id}` : "/translator"} className="text-[color:var(--color-slate-500)] hover:text-[color:var(--color-navy)] text-sm">← {isStaff ? "Job" : "Inbox"}</Link>
         <div className="text-sm flex items-center gap-2">
           <span className="text-[color:var(--color-slate-500)]">Job</span>
@@ -334,11 +336,11 @@ export default async function EditorPage({
           {job.status === "pm_review" && <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[color:var(--color-teal-100)] text-[color:var(--color-teal-800)]">PM review</span>}
           {job.status === "revision_requested" && <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[color:var(--color-rose-100)] text-[color:var(--color-rose-800)]">Revision requested</span>}
         </div>
-        <div className="flex-1" />
-        <div className="flex items-center gap-3">
+        <div className="hidden lg:block flex-1" />
+        <div className="w-full lg:w-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
           <RealtimeJobStatus jobId={jobId} />
           <div className="text-xs text-[color:var(--color-slate-500)]">{counts.confirmed} / {counts.total} confirmed · {pct}%</div>
-          <div className="w-32 h-1.5 rounded-full bg-[color:var(--color-slate-100)] overflow-hidden">
+          <div className="hidden lg:block w-32 h-1.5 rounded-full bg-[color:var(--color-slate-100)] overflow-hidden">
             <div className="h-full bg-[color:var(--color-emerald-500)]" style={{ width: `${pct}%` }} />
           </div>
           <DeliverButton
@@ -346,6 +348,7 @@ export default async function EditorPage({
             jobClass={jobClass}
             qaEnabled={qaEnabledFlag}
             enabled={deliverEnabled}
+            unconfirmed={isAssignedToMe && !readOnly ? counts.total - counts.confirmed : 0}
             totalSegments={counts.total}
             inQaRunning={inQaRunning}
           />

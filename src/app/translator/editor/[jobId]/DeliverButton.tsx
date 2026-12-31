@@ -22,6 +22,7 @@ export function DeliverButton({
   jobClass,
   qaEnabled,
   enabled,
+  unconfirmed,
   totalSegments,
   inQaRunning,
 }: {
@@ -29,6 +30,8 @@ export function DeliverButton({
   jobClass: "production" | "test";
   qaEnabled: boolean;
   enabled: boolean;
+  /** Segments the assignee still has to confirm; 0 when they can't edit. */
+  unconfirmed: number;
   totalSegments: number;
   inQaRunning: boolean;
 }) {
@@ -68,11 +71,33 @@ export function DeliverButton({
     });
   }
 
-  if (!enabled) return null;
+  // Submitting turns `enabled` off, so the success message must outlive it.
+  const showingSuccess = modal.kind === "success-submit" || modal.kind === "success-deliver";
+  if (!enabled && !showingSuccess) {
+    // A test taker who has not confirmed every segment sees what is missing,
+    // instead of no button at all.
+    if (!isTest || unconfirmed <= 0) return null;
+    return (
+      <div className="flex items-center gap-2">
+        <span id="submit-test-hint" className="text-[11px] text-[color:var(--color-slate-600)]">
+          Click Confirm ✓ on {unconfirmed} more segment{unconfirmed === 1 ? "" : "s"} to submit
+        </span>
+        <button
+          type="button"
+          disabled
+          aria-describedby="submit-test-hint"
+          className="shrink-0 px-3 py-1.5 text-xs font-semibold rounded bg-[color:var(--color-navy)] text-white opacity-50"
+        >
+          Submit test
+        </button>
+      </div>
+    );
+  }
   const showRunQa = qaEnabled && !isTest && !inQaRunning;
 
   return (
     <>
+      {enabled && (
       <div className="flex items-center gap-2">
         {error && <span className="text-[11px] text-[color:var(--color-rose-600)]">{error}</span>}
         {showRunQa && (
@@ -95,6 +120,7 @@ export function DeliverButton({
           {isPending ? "Working…" : isTest ? "Submit test" : "Deliver"}
         </button>
       </div>
+      )}
 
       {modal.kind === "confirm-qa" && (
         <ConfirmModal
